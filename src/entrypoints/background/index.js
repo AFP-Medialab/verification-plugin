@@ -129,12 +129,12 @@ export default defineBackground(() => {
     let url = getImgUrl(info);
     if (url !== "") {
       try {
-        await googleBackstoryRequestUrl(info);
+        await googleBackstoryRequestUrl(url);
       } catch (error) {
-        console.error(`${browserName}: Meta request failed:`, error);
+        console.error(`${browserName}: Backstory request failed:`, error);
       }
       // Analytics
-      trackEvent("contextMenu", "contextMenuClick", "Meta", url, "");
+      trackEvent("contextMenu", "contextMenuClick", "Backstory", url, "");
     }
   };
 
