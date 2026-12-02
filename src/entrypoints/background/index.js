@@ -1,3 +1,4 @@
+import { ROLES, canUserSeeTool } from "@/constants/roles";
 import {
   handleRecordedMessage,
   handleRecorderOnCommit,
@@ -5,6 +6,8 @@ import {
   initializeMessageHandler,
 } from "@/utils/snaRecorderMessageHandler";
 import { trackEvent } from "@Shared/GoogleAnalytics/MatomoAnalyticsCore";
+import { googleBackstoryRequestUrl } from "@Shared/ReverseSearch/engines/googleBackstory";
+import { metaDetectorRequestUrl } from "@Shared/ReverseSearch/engines/metaDetector";
 import { synthIdRequestUrl } from "@Shared/ReverseSearch/engines/synthId";
 import {
   SEARCH_ENGINE_SETTINGS,
@@ -17,7 +20,6 @@ import { getImgUrl } from "@Shared/ReverseSearch/utils/searchUtils";
 export default defineBackground(() => {
   // Browser detection
   const isFirefox = import.meta.env.BROWSER === "firefox";
-  const isChrome = import.meta.env.BROWSER === "chrome";
   const browserName = import.meta.env.BROWSER;
 
   // Initialize the message handler
@@ -103,15 +105,43 @@ export default defineBackground(() => {
       try {
         await synthIdRequestUrl(url);
       } catch (error) {
-        console.error(`❌ ${browserName}: SynthID request failed:`, error);
+        console.error(`${browserName}: SynthID request failed:`, error);
       }
       // Analytics
       trackEvent("contextMenu", "contextMenuClick", "SynthID", url, "");
     }
   };
 
-  function contextClick(info) {
+  const metaDetectorCheck = async (info) => {
+    let url = getImgUrl(info);
+    if (url !== "") {
+      try {
+        await metaDetectorRequestUrl(url);
+      } catch (error) {
+        console.error(`${browserName}: Meta request failed:`, error);
+      }
+      // Analytics
+      trackEvent("contextMenu", "contextMenuClick", "Meta", url, "");
+    }
+  };
+
+  const googleBackstoryCheck = async (info) => {
+    let url = getImgUrl(info);
+    if (url !== "") {
+      try {
+        await googleBackstoryRequestUrl(info);
+      } catch (error) {
+        console.error(`${browserName}: Meta request failed:`, error);
+      }
+      // Analytics
+      trackEvent("contextMenu", "contextMenuClick", "Meta", url, "");
+    }
+  };
+
+  async function contextClick(info) {
     const { menuItemId } = info;
+
+    if (!isMenuAllowed(menuItemId, await readUserSession())) return;
 
     switch (menuItemId) {
       // Handle both Chrome and Firefox assistant menu IDs
@@ -143,6 +173,12 @@ export default defineBackground(() => {
         break;
       case "synthid":
         synthIdCheck(info);
+        break;
+      case "metaDetector":
+        metaDetectorCheck(info);
+        break;
+      case "backstory":
+        googleBackstoryCheck(info);
         break;
       case SEARCH_ENGINE_SETTINGS.ALL.CONTEXT_MENU_ID:
         reverseImageSearchAll(info);
@@ -199,104 +235,148 @@ export default defineBackground(() => {
     }
   };
 
-  // Register context menu click listener immediately (works for both Chrome and Firefox)
-  browser.contextMenus.onClicked.addListener(contextClick);
+  const MENU_ROLES_NEEDED = {
+    synthid: [ROLES.BETA_TESTER],
+    metaDetector: [ROLES.BETA_TESTER],
+    backstory: [ROLES.BETA_TESTER],
+  };
+
+  // Written by the popup (see publishUserAccess in entrypoints/popup/index.jsx)
+  const readUserSession = async () => {
+    try {
+      const { userAccess } = await browser.storage.local.get("userAccess");
+      return {
+        roles: userAccess?.roles ?? [],
+        isAuthenticated: Boolean(userAccess?.isAuthenticated),
+      };
+    } catch (error) {
+      console.error(`${browserName}: cannot read user session`, error);
+      return { roles: [], isAuthenticated: false };
+    }
+  };
+
+  const isMenuAllowed = (menuItemId, session) =>
+    canUserSeeTool(
+      { rolesNeeded: MENU_ROLES_NEEDED[menuItemId] ?? null },
+      session.roles,
+      session.isAuthenticated,
+    );
+
+  const makeAddMenu = (session) => (options) => {
+    if (isMenuAllowed(options.id, session)) createContextMenu(options);
+  };
 
   // Firefox-specific context menu setup
-  const setupFirefoxContextMenus = () => {
+  const setupFirefoxContextMenus = async () => {
     const manifest = browser.runtime.getManifest();
     const extensionName = manifest.name;
 
     // Clear all existing context menus to prevent duplicates
-    browser.contextMenus.removeAll(() => {
-      // Create parent menu for InVID tools on images, videos, and links
-      createContextMenu({
-        id: "invid_parent",
-        title: extensionName,
-        contexts: ["image", "link", "video"],
-      });
+    const addMenu = makeAddMenu(await readUserSession());
+    return new Promise((resolve) =>
+      browser.contextMenus.removeAll(() => {
+        // Create parent menu for InVID tools on images, videos, and links
+        addMenu({
+          id: "invid_parent",
+          title: extensionName,
+          contexts: ["image", "link", "video"],
+        });
 
-      // Firefox needs separate menus for different contexts
-      // These work on images and links (for images inside links)
-      createContextMenu({
-        id: "assistant_image",
-        title: "Open with assistant",
-        contexts: ["image", "link"],
-        parentId: "invid_parent",
-      });
-
-      createContextMenu({
-        id: "ocr",
-        title: "Open with OCR",
-        contexts: ["image", "link"],
-        parentId: "invid_parent",
-      });
-
-      createContextMenu({
-        id: "magnifier",
-        title: "Image Magnifier",
-        contexts: ["image", "link"],
-        parentId: "invid_parent",
-      });
-
-      createContextMenu({
-        id: "forensic",
-        title: "Image Forensic",
-        contexts: ["image", "link"],
-        parentId: "invid_parent",
-      });
-
-      createContextMenu({
-        id: "synthid",
-        title: "SynthID Detector",
-        contexts: ["image", "link"],
-        parentId: "invid_parent",
-      });
-
-      // Reverse search parent menu (works on images and links)
-      if (SEARCH_ENGINE_SETTINGS && SEARCH_ENGINE_SETTINGS.ALL) {
-        createContextMenu({
-          id: "reverse_search_parent",
-          title: "Reverse Image Search",
+        // Firefox needs separate menus for different contexts
+        // These work on images and links (for images inside links)
+        addMenu({
+          id: "assistant_image",
+          title: "Open with assistant",
           contexts: ["image", "link"],
           parentId: "invid_parent",
         });
 
-        createContextMenu({
-          id: SEARCH_ENGINE_SETTINGS.ALL.CONTEXT_MENU_ID,
-          title: SEARCH_ENGINE_SETTINGS.ALL.CONTEXT_MENU_TITLE,
+        addMenu({
+          id: "ocr",
+          title: "Open with OCR",
           contexts: ["image", "link"],
-          parentId: "reverse_search_parent",
+          parentId: "invid_parent",
         });
 
-        // Add other search engines under parent menu
-        Object.entries(SEARCH_ENGINE_SETTINGS).forEach(([key, setting]) => {
-          if (
-            key !== "ALL" &&
-            setting.CONTEXT_MENU_ID &&
-            setting.CONTEXT_MENU_TITLE
-          ) {
-            createContextMenu({
-              id: setting.CONTEXT_MENU_ID,
-              title: setting.CONTEXT_MENU_TITLE,
-              contexts: ["image", "link"],
-              parentId: "reverse_search_parent",
-            });
-          }
+        addMenu({
+          id: "magnifier",
+          title: "Image Magnifier",
+          contexts: ["image", "link"],
+          parentId: "invid_parent",
         });
-      } else {
-        console.error("❌ Firefox: SEARCH_ENGINE_SETTINGS.ALL is undefined!");
-      }
 
-      // Video menu under parent
-      createContextMenu({
-        id: "assistant_video",
-        title: "Open with assistant (video)",
-        contexts: ["video"],
-        parentId: "invid_parent",
-      });
+        addMenu({
+          id: "forensic",
+          title: "Image Forensic",
+          contexts: ["image", "link"],
+          parentId: "invid_parent",
+        });
 
-      /* createContextMenu({
+        addMenu({
+          id: "synthid",
+          title: "SynthID Detector",
+          contexts: ["image", "link"],
+          parentId: "invid_parent",
+        });
+
+        addMenu({
+          id: "metaDetector",
+          title: "MetaAI Detector",
+          contexts: ["image", "link"],
+          parentId: "invid_parent",
+        });
+
+        addMenu({
+          id: "backstory",
+          title: "Google Backstory",
+          contexts: ["image", "link"],
+          parentId: "invid_parent",
+        });
+
+        // Reverse search parent menu (works on images and links)
+        if (SEARCH_ENGINE_SETTINGS && SEARCH_ENGINE_SETTINGS.ALL) {
+          addMenu({
+            id: "reverse_search_parent",
+            title: "Reverse Image Search",
+            contexts: ["image", "link"],
+            parentId: "invid_parent",
+          });
+
+          addMenu({
+            id: SEARCH_ENGINE_SETTINGS.ALL.CONTEXT_MENU_ID,
+            title: SEARCH_ENGINE_SETTINGS.ALL.CONTEXT_MENU_TITLE,
+            contexts: ["image", "link"],
+            parentId: "reverse_search_parent",
+          });
+
+          // Add other search engines under parent menu
+          Object.entries(SEARCH_ENGINE_SETTINGS).forEach(([key, setting]) => {
+            if (
+              key !== "ALL" &&
+              setting.CONTEXT_MENU_ID &&
+              setting.CONTEXT_MENU_TITLE
+            ) {
+              addMenu({
+                id: setting.CONTEXT_MENU_ID,
+                title: setting.CONTEXT_MENU_TITLE,
+                contexts: ["image", "link"],
+                parentId: "reverse_search_parent",
+              });
+            }
+          });
+        } else {
+          console.error("❌ Firefox: SEARCH_ENGINE_SETTINGS.ALL is undefined!");
+        }
+
+        // Video menu under parent
+        addMenu({
+          id: "assistant_video",
+          title: "Open with assistant (video)",
+          contexts: ["video"],
+          parentId: "invid_parent",
+        });
+
+        /* addMenu({
         id: "dbkf_video",
         title: "Video Reverse Search - DBKF (beta)",
         contexts: ["video"],
@@ -304,115 +384,145 @@ export default defineBackground(() => {
       });
 
       // Link-specific menus under parent
-     createContextMenu({
+     addMenu({
         id: "dbkf_link",
         title: "Video Reverse Search - DBKF (beta)",
         contexts: ["link"],
         parentId: "invid_parent",
       });*/
 
-      createContextMenu({
-        id: "thumbnail",
-        title: "Youtube thumbnails",
-        contexts: ["link"],
-        targetUrlPatterns: ["https://www.youtube.com/*"],
-        parentId: "invid_parent",
-      });
-    });
+        addMenu({
+          id: "thumbnail",
+          title: "Youtube thumbnails",
+          contexts: ["link"],
+          targetUrlPatterns: ["https://www.youtube.com/*"],
+          parentId: "invid_parent",
+        });
+        resolve();
+      }),
+    );
   };
 
   // Chrome-specific context menu setup
-  const setupChromeContextMenus = () => {
+  const setupChromeContextMenus = async () => {
     // Clear all existing context menus to prevent duplicates
-    browser.contextMenus.removeAll(() => {
-      // Chrome can handle combined contexts better
-      createContextMenu({
-        id: "assistant",
-        title: "Open with assistant",
-        contexts: ["image", "video"],
-      });
+    const addMenu = makeAddMenu(await readUserSession());
+    return new Promise((resolve) =>
+      browser.contextMenus.removeAll(() => {
+        // Chrome can handle combined contexts better
+        addMenu({
+          id: "assistant",
+          title: "Open with assistant",
+          contexts: ["image", "video"],
+        });
 
-      createContextMenu({
-        id: "ocr",
-        title: "Open with OCR",
-        contexts: ["image"],
-      });
+        addMenu({
+          id: "ocr",
+          title: "Open with OCR",
+          contexts: ["image"],
+        });
 
-      createContextMenu({
-        id: "magnifier",
-        title: "Image Magnifier",
-        contexts: ["image"],
-      });
+        addMenu({
+          id: "magnifier",
+          title: "Image Magnifier",
+          contexts: ["image"],
+        });
 
-      createContextMenu({
-        id: "forensic",
-        title: "Image Forensic",
-        contexts: ["image"],
-      });
+        addMenu({
+          id: "forensic",
+          title: "Image Forensic",
+          contexts: ["image"],
+        });
 
-      createContextMenu({
-        id: "synthid",
-        title: "SynthID Detector",
-        contexts: ["image"],
-      });
+        addMenu({
+          id: "synthid",
+          title: "SynthID Detector",
+          contexts: ["image"],
+        });
 
-      /*createContextMenu({
+        addMenu({
+          id: "metaDetector",
+          title: "MetaAI Detector",
+          contexts: ["image"],
+        });
+
+        addMenu({
+          id: "backstory",
+          title: "Google Backstory",
+          contexts: ["image", "link"],
+        });
+
+        /*addMenu({
         id: "dbkf",
         title: "Video Reverse Search - DBKF (beta)",
         contexts: ["link", "video"],
       });*/
 
-      createContextMenu({
-        id: "thumbnail",
-        title: "Youtube thumbnails",
-        contexts: ["link"],
-        targetUrlPatterns: ["https://www.youtube.com/*"],
-      });
-
-      // Search engine context menus
-      if (SEARCH_ENGINE_SETTINGS && SEARCH_ENGINE_SETTINGS.ALL) {
-        createContextMenu({
-          id: SEARCH_ENGINE_SETTINGS.ALL.CONTEXT_MENU_ID,
-          title: SEARCH_ENGINE_SETTINGS.ALL.CONTEXT_MENU_TITLE,
-          contexts: ["image"],
+        addMenu({
+          id: "thumbnail",
+          title: "Youtube thumbnails",
+          contexts: ["link"],
+          targetUrlPatterns: ["https://www.youtube.com/*"],
         });
 
-        // Add other search engines for Chrome
-        Object.entries(SEARCH_ENGINE_SETTINGS).forEach(([key, setting]) => {
-          if (
-            key !== "ALL" &&
-            setting.CONTEXT_MENU_ID &&
-            setting.CONTEXT_MENU_TITLE
-          ) {
-            createContextMenu({
-              id: setting.CONTEXT_MENU_ID,
-              title: setting.CONTEXT_MENU_TITLE,
-              contexts: ["image"],
-            });
-          }
-        });
-      } else {
-        console.error("❌ Chrome: SEARCH_ENGINE_SETTINGS.ALL is undefined!");
-      }
-    });
+        // Search engine context menus
+        if (SEARCH_ENGINE_SETTINGS && SEARCH_ENGINE_SETTINGS.ALL) {
+          addMenu({
+            id: SEARCH_ENGINE_SETTINGS.ALL.CONTEXT_MENU_ID,
+            title: SEARCH_ENGINE_SETTINGS.ALL.CONTEXT_MENU_TITLE,
+            contexts: ["image"],
+          });
+
+          // Add other search engines for Chrome
+          Object.entries(SEARCH_ENGINE_SETTINGS).forEach(([key, setting]) => {
+            if (
+              key !== "ALL" &&
+              setting.CONTEXT_MENU_ID &&
+              setting.CONTEXT_MENU_TITLE
+            ) {
+              addMenu({
+                id: setting.CONTEXT_MENU_ID,
+                title: setting.CONTEXT_MENU_TITLE,
+                contexts: ["image"],
+              });
+            }
+          });
+        } else {
+          console.error("❌ Chrome: SEARCH_ENGINE_SETTINGS.ALL is undefined!");
+        }
+        resolve();
+      }),
+    );
   };
 
-  // Browser-specific initialization
-  browser.runtime.onInstalled.addListener(() => {
-    /*console.log(
-      `🚀 ${browserName}: onInstalled fired, initializing browser-specific setup...`,
-    );*/
-
-    if (isFirefox) {
-      setupFirefoxContextMenus();
-    } else if (isChrome) {
-      setupChromeContextMenus();
-    } else {
-      console.log(
-        `🤷 Unknown browser: ${browserName}, using Chrome setup as fallback`,
+  // Serialized so overlapping removeAll/create cycles never produce duplicate ids
+  let menuQueue = Promise.resolve();
+  const rebuildContextMenus = () => {
+    menuQueue = menuQueue
+      .then(() =>
+        isFirefox ? setupFirefoxContextMenus() : setupChromeContextMenus(),
+      )
+      .catch((error) =>
+        console.error(`${browserName}: context menu rebuild failed`, error),
       );
-      setupChromeContextMenus();
-    }
+    return menuQueue;
+  };
+
+  browser.runtime.onInstalled.addListener(rebuildContextMenus);
+  browser.runtime.onStartup.addListener(rebuildContextMenus);
+
+  // Rebuild only when the auth state or roles actually change
+  let lastSessionKey = null;
+  browser.storage.onChanged.addListener((changes, area) => {
+    const userAccess = changes.userAccess?.newValue;
+    if (area !== "local" || !userAccess) return;
+    const key = JSON.stringify([
+      Boolean(userAccess.isAuthenticated),
+      userAccess.roles ?? [],
+    ]);
+    if (key === lastSessionKey) return;
+    lastSessionKey = key;
+    rebuildContextMenus();
   });
 
   browser.contextMenus.onClicked.addListener(contextClick);
