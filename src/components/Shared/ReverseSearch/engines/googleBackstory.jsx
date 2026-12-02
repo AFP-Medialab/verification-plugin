@@ -16,6 +16,22 @@ const blobToDataUrl = (blob) =>
 // Runs inside the backstory page: waits for the file input and fills it.
 const injectImageInUpload = (dataUrl, fileName, waitMs, settleMs) =>
   new Promise((resolve) => {
+    // Must live inside this function: only its body is serialized into the page.
+    const findFileInput = (root = document) => {
+      // here we add "FileData" to make sure we select the right input file
+      const direct =
+        root.querySelector('input[type="file"][name="Filedata"]') ||
+        root.querySelector('input[type="file"]');
+      if (direct) return direct;
+      for (const el of root.querySelectorAll("*")) {
+        if (el.shadowRoot) {
+          const found = findFileInput(el.shadowRoot);
+          if (found) return found;
+        }
+      }
+      return null;
+    };
+
     const fill = (input) => {
       const [header, b64] = dataUrl.split(",");
       const mime = header.match(/data:(.*?);/)?.[1] || "image/png";
@@ -23,22 +39,9 @@ const injectImageInUpload = (dataUrl, fileName, waitMs, settleMs) =>
       const file = new File([bytes], fileName, { type: mime });
       const transfer = new DataTransfer();
       transfer.items.add(file);
-      if (input) {
-        input.files = transfer.files;
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-        input.dispatchEvent(new Event("change", { bubbles: true }));
-      } else {
-        const target = document.body;
-        ["dragenter", "dragover", "drop"].forEach((type) =>
-          target.dispatchEvent(
-            new DragEvent(type, {
-              bubbles: true,
-              cancelable: true,
-              dataTransfer: transfer,
-            }),
-          ),
-        );
-      }
+      input.files = transfer.files;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
       resolve(true);
     };
 
@@ -48,7 +51,7 @@ const injectImageInUpload = (dataUrl, fileName, waitMs, settleMs) =>
     const trySettle = () => {
       clearTimeout(settleTimer);
       settleTimer = setTimeout(() => {
-        const input = document.querySelector('input[type="file"]');
+        const input = findFileInput();
         if (input) {
           observer.disconnect();
           clearTimeout(timeout);
@@ -65,7 +68,9 @@ const injectImageInUpload = (dataUrl, fileName, waitMs, settleMs) =>
     const timeout = setTimeout(() => {
       observer.disconnect();
       clearTimeout(settleTimer);
-      fill(document.querySelector('input[type="file"]'));
+      const input = findFileInput();
+      if (input) fill(input);
+      else resolve(false);
     }, waitMs);
     trySettle();
   });
@@ -83,11 +88,17 @@ export const googleBackstoryRequestUrl = async (imgUrl) => {
   const onUpdated = async (tabId, changeInfo) => {
     if (tabId !== tab.id || changeInfo.status !== "complete") return;
     browser.tabs.onUpdated.removeListener(onUpdated);
-    await browser.scripting.executeScript({
+    const [injection] = await browser.scripting.executeScript({
       target: { tabId: tab.id },
       func: injectImageInUpload,
       args: [dataUrl, `image.${extension}`, UPLOAD_WAIT_MS, UPLOAD_SETTLE_MS],
     });
+    if (!injection?.result) {
+      console.error(
+        "[backstory] file input not found on",
+        GOOGLE_BACKSTORY_URL,
+      );
+    }
   };
   browser.tabs.onUpdated.addListener(onUpdated);
 };
