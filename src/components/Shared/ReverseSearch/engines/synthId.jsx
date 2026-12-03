@@ -1,21 +1,6 @@
 import { openNewTabWithUrl } from "../utils/openTabUtils";
 import { IMAGE_FORMATS } from "../utils/searchUtils";
 
-export const synthId = (imageObject, isRequestFromContextMenu) => {
-  switch (imageObject.imageFormat) {
-    case IMAGE_FORMATS.URI:
-      synthIdRequestUrl(imageObject.obj);
-      break;
-    case IMAGE_FORMATS.BLOB:
-      synthIdRequestLocal(imageObject.obj, isRequestFromContextMenu);
-      break;
-    default:
-      throw new Error(
-        `[synthId] Error: invalid image format  ${imageObject.imageFormat}`,
-      );
-  }
-};
-
 const SYNTHID_URL = "https://synthid.com/";
 const UPLOAD_WAIT_MS = 15000;
 const UPLOAD_SETTLE_MS = 400;
@@ -105,40 +90,4 @@ export const synthIdRequestUrl = async (imgUrl) => {
     });
   };
   browser.tabs.onUpdated.addListener(onUpdated);
-};
-
-const synthIdRequestLocal = (blob, isRequestFromContextMenu) => {
-  const url = "https://toolbox.google.com/factcheck/explorer/uploads";
-  //init upload
-
-  const initHeader = new Headers();
-  initHeader.append("X-Goog-Upload-Command", "start");
-  initHeader.append("X-Goog-Upload-Protocol", "resumable");
-  const initPost = {
-    method: "POST",
-    headers: initHeader,
-  };
-  const uploadHeader = new Headers();
-  uploadHeader.append("X-Goog-Upload-Command", "upload, finalize");
-  uploadHeader.append("X-Goog-Upload-Offset", "0");
-  const uploadPost = {
-    method: "POST",
-    headers: uploadHeader,
-    body: blob,
-  };
-  fetch(url, initPost)
-    .then((response) => {
-      return response.headers;
-    })
-    .then((headers) => {
-      const uploadURL = headers.get("X-Goog-Upload-URL");
-      //console.log("headers ", uploadURL);
-      fetch(uploadURL, uploadPost)
-        .then((response) => response.text())
-        .then((result) => {
-          const redirectURL = `https://toolbox.google.com/factcheck/explorer/search/${result};hl=`;
-          const urlObject = { url: redirectURL };
-          openNewTabWithUrl(urlObject, isRequestFromContextMenu);
-        });
-    });
 };

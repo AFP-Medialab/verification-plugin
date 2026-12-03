@@ -102,8 +102,25 @@ async function initializeApp() {
   ];
   let previousPersisted = selectPersisted(store.getState());
 
+  // Small dedicated key read by the background script to filter the context menu
+  let previousUserAccess = null;
+  const publishUserAccess = (userSession) => {
+    const userAccess = {
+      isAuthenticated: Boolean(userSession?.userAuthenticated),
+      roles: userSession?.user?.roles ?? [],
+    };
+    const serialized = JSON.stringify(userAccess);
+    if (serialized === previousUserAccess) return;
+    previousUserAccess = serialized;
+    browser.storage?.local
+      ?.set({ userAccess })
+      .catch((e) => console.error("Error publishing user access:", e));
+  };
+  publishUserAccess(store.getState().userSession);
+
   store.subscribe(() => {
     const currentState = store.getState();
+    publishUserAccess(currentState.userSession);
     const currentCookies = currentState.cookies;
     const currentPersisted = selectPersisted(currentState);
     const persistedChanged = currentPersisted.some(
