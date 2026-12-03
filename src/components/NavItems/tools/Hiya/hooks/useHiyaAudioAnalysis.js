@@ -129,7 +129,8 @@ export const useHiyaAudioAnalysis = () => {
     const totalChunks = analysisResults.length;
 
     for (const resultChunk of analysisResults) {
-      if (resultChunk.score === null) nullResultCount++;
+      const synthesisScore = resultChunk?.score?.synthesis;
+      if (synthesisScore === null) nullResultCount++;
     }
 
     return nullResultCount / totalChunks >= 0.5;
