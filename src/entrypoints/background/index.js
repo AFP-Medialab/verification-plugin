@@ -236,9 +236,7 @@ export default defineBackground(() => {
   };
 
   const MENU_ROLES_NEEDED = {
-    synthid: [ROLES.BETA_TESTER],
-    metaDetector: [ROLES.BETA_TESTER],
-    backstory: [ROLES.BETA_TESTER],
+    backstory: [ROLES.BACKSTORY],
   };
 
   // Written by the popup (see publishUserAccess in entrypoints/popup/index.jsx)

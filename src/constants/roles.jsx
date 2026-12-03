@@ -14,6 +14,7 @@ export const ROLES = {
   BETA_LANGUAGES: "BETA_LANGUAGES", // Access new localizations still being tested
   FFMPEG: "FFMPEG",
   EXNLP: "EXNLP",
+  BACKSTORY: "BACKSTORY",
 };
 
 /**
