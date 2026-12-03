@@ -6,4 +6,7 @@ export const QUOTE_ONLY_ACCOUNTS = [
   "NotasUtilesES",
   "NoteUtili",
   "NotasUteis",
+  "NuttigeOpm",
+  "HilfrchAnmerkg",
+  "HelpfulNotesJP",
 ];
