@@ -98,6 +98,7 @@ export const googleBackstoryRequestUrl = async (imgUrl) => {
   const stopListening = () => browser.tabs.onUpdated.removeListener(onUpdated);
   const onUpdated = async (tabId, changeInfo) => {
     if (tabId !== tab.id || changeInfo.status !== "complete") return;
+    console.info("[backstory] tab loaded, injecting");
     try {
       const [injection] = await browser.scripting.executeScript({
         target: { tabId: tab.id },
@@ -105,6 +106,7 @@ export const googleBackstoryRequestUrl = async (imgUrl) => {
         args: [dataUrl, `image.${extension}`, UPLOAD_WAIT_MS, UPLOAD_SETTLE_MS],
       });
       if (injection?.result?.ok) {
+        console.info("[backstory] file set on", injection.result.href);
         stopListening();
         return;
       }
