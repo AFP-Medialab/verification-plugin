@@ -128,26 +128,7 @@ export const KNOWN_LINKS = {
   MISC: "general",
 };
 
-/**
- * Helper function to verify if a user has the permissions to see a tool
- * @param tool {Tool}
- * @param role {ROLES[]}
- * @param isUserAuthenticated {boolean}
- * @returns {boolean|*|?Array<Roles>|?Roles[]|boolean}
- */
-export const canUserSeeTool = (tool, role, isUserAuthenticated) => {
-  if (!tool) throw new Error("[Error] Tool was not provided");
-
-  if (!isUserAuthenticated && tool.rolesNeeded) {
-    return false;
-  }
-
-  return (
-    !tool.rolesNeeded ||
-    (role && tool.rolesNeeded && role.includes(...tool.rolesNeeded)) ||
-    (isUserAuthenticated && tool.rolesNeeded.includes(ROLES.REGISTERED_USER))
-  );
-};
+export { canUserSeeTool } from "./roles";
 
 // ---------------------------------------------------------------------------
 // Tool config objects — pure data, no UI dependencies.

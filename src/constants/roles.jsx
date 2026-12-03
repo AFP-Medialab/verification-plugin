@@ -14,4 +14,24 @@ export const ROLES = {
   BETA_LANGUAGES: "BETA_LANGUAGES", // Access new localizations still being tested
   FFMPEG: "FFMPEG",
   EXNLP: "EXNLP",
+  BACKSTORY: "BACKSTORY",
+};
+
+/**
+ * Helper function to verify if a user has the permissions to see a tool
+ * @param tool {{rolesNeeded: ?Array<string>}}
+ * @param role {string[]}
+ * @param isUserAuthenticated {boolean}
+ * @returns {boolean}
+ */
+export const canUserSeeTool = (tool, role, isUserAuthenticated) => {
+  if (!tool) throw new Error("[Error] Tool was not provided");
+
+  if (!tool.rolesNeeded) return true;
+  if (!isUserAuthenticated) return false;
+
+  return (
+    (Array.isArray(role) && tool.rolesNeeded.some((r) => role.includes(r))) ||
+    tool.rolesNeeded.includes(ROLES.REGISTERED_USER)
+  );
 };
