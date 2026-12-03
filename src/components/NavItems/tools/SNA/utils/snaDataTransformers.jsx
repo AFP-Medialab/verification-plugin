@@ -201,10 +201,6 @@ const logUnscrapedTweetFields = (tweetInfo) => {
       "core.user_results.result.core.screen_name",
       "unknown",
     );
-    console.log(
-      `[SNA] Unscraped tweet fields (@${username}, tweet ${tweetInfo?.rest_id}):`,
-      newFields,
-    );
   }
 };
 
