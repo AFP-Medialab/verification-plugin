@@ -1,7 +1,7 @@
 import { openNewTabWithUrl } from "../utils/openTabUtils";
 import { IMAGE_FORMATS } from "../utils/searchUtils";
 
-const GOOGLE_BACKSTORY_URL = "https://deepmind.google.com/backstory/start";
+const GOOGLE_BACKSTORY_URL = "file:///Users/tguillet/Downloads/backstory.html";
 const UPLOAD_WAIT_MS = 15000;
 const UPLOAD_SETTLE_MS = 400;
 
@@ -42,8 +42,18 @@ const injectImageInUpload = (dataUrl, fileName, waitMs, settleMs) =>
       input.files = transfer.files;
       input.dispatchEvent(new Event("input", { bubbles: true }));
       input.dispatchEvent(new Event("change", { bubbles: true }));
-      resolve(true);
+      resolve({ ok: true, href: location.href });
     };
+
+    const report = () => ({
+      ok: false,
+      href: location.href,
+      readyState: document.readyState,
+      frames: document.querySelectorAll("iframe").length,
+      fileInputs: [...document.querySelectorAll('input[type="file"]')].map(
+        (i) => i.name || "(no name)",
+      ),
+    });
 
     // Fill only once the page has stopped changing, so the app has finished
     // loading the user session before it receives the file.
@@ -70,7 +80,7 @@ const injectImageInUpload = (dataUrl, fileName, waitMs, settleMs) =>
       clearTimeout(settleTimer);
       const input = findFileInput();
       if (input) fill(input);
-      else resolve(false);
+      else resolve(report());
     }, waitMs);
     trySettle();
   });
@@ -85,20 +95,29 @@ export const googleBackstoryRequestUrl = async (imgUrl) => {
   const extension = (blob.type.split("/")[1] || "png").split("+")[0];
 
   const tab = await browser.tabs.create({ url: GOOGLE_BACKSTORY_URL });
+  const stopListening = () => browser.tabs.onUpdated.removeListener(onUpdated);
   const onUpdated = async (tabId, changeInfo) => {
     if (tabId !== tab.id || changeInfo.status !== "complete") return;
-    browser.tabs.onUpdated.removeListener(onUpdated);
-    const [injection] = await browser.scripting.executeScript({
-      target: { tabId: tab.id },
-      func: injectImageInUpload,
-      args: [dataUrl, `image.${extension}`, UPLOAD_WAIT_MS, UPLOAD_SETTLE_MS],
-    });
-    if (!injection?.result) {
-      console.error(
-        "[backstory] file input not found on",
-        GOOGLE_BACKSTORY_URL,
-      );
+    try {
+      const [injection] = await browser.scripting.executeScript({
+        target: { tabId: tab.id },
+        func: injectImageInUpload,
+        args: [dataUrl, `image.${extension}`, UPLOAD_WAIT_MS, UPLOAD_SETTLE_MS],
+      });
+      if (injection?.result?.ok) {
+        stopListening();
+        return;
+      }
+      console.error("[backstory] file input not found", injection?.result);
+    } catch (error) {
+      // Page navigated away (redirect/login) or is not scriptable: wait for the next load.
+      console.error("[backstory] injection failed", error);
     }
   };
   browser.tabs.onUpdated.addListener(onUpdated);
+  browser.tabs.onRemoved.addListener(function onRemoved(tabId) {
+    if (tabId !== tab.id) return;
+    stopListening();
+    browser.tabs.onRemoved.removeListener(onRemoved);
+  });
 };
