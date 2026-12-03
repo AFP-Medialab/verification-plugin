@@ -1,7 +1,7 @@
 import { openNewTabWithUrl } from "../utils/openTabUtils";
 import { IMAGE_FORMATS } from "../utils/searchUtils";
 
-const GOOGLE_BACKSTORY_URL = "file:///Users/tguillet/Downloads/backstory.html";
+const GOOGLE_BACKSTORY_URL = "https://deepmind.google.com/backstory/start";
 const UPLOAD_WAIT_MS = 15000;
 const UPLOAD_SETTLE_MS = 400;
 
