@@ -5,6 +5,7 @@ import GaugeChart from "react-gauge-chart";
 import { useSelector } from "react-redux";
 
 import { useColorScheme } from "@mui/material";
+import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Card from "@mui/material/Card";
 import CardHeader from "@mui/material/CardHeader";
@@ -360,7 +361,13 @@ const HiyaResults = ({ result, isInconclusive, url, handleClose, chunks }) => {
                     isInconclusive={isInconclusive}
                   />
 
-                  {!isInconclusive && (
+                  {isInconclusive && (
+                    <Alert severity="info">
+                      {keyword("hiya_voice_cloning_detection_rating_0_2")}
+                    </Alert>
+                  )}
+
+                  {isInconclusive && (
                     <Typography>
                       {keyword("hiya_cloning_additional_explanation_text")}
                     </Typography>

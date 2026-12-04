@@ -44,6 +44,11 @@ const parseRetryAfterMs = (value) => {
   return Number.isNaN(date) ? 0 : Math.max(0, date - Date.now());
 };
 
+// HTTP/2 has no reason phrase (statusText is empty): browser devtools derive it from the code.
+const HTTP_STATUS_TEXT = { 413: "Content Too Large" };
+const statusMessage = (res) =>
+  `${res.status} ${res.statusText || HTTP_STATUS_TEXT[res.status] || ""}`.trim();
+
 export const getNameFromFileName = (name) => name.split(".")[0];
 
 export const triggerBrowserDownload = (url, filename) => {
@@ -92,7 +97,7 @@ const useFfmpegService = () => {
         if (attempt >= maxRetries) {
           if (res.status === 503)
             throw new Error(JOB_ERROR_MESSAGES.out_of_memory);
-          throw new Error(`API error: ${res.status}`);
+          throw new Error(statusMessage(res));
         }
         const delay = Math.max(
           parseRetryAfterMs(res.headers.get("Retry-After")),
@@ -106,7 +111,7 @@ const useFfmpegService = () => {
         );
         continue;
       }
-      if (!res.ok) throw new Error(`API error: ${res.status}`);
+      if (!res.ok) throw new Error(statusMessage(res));
       return (await res.json()).inputId;
     }
   };
@@ -119,7 +124,7 @@ const useFfmpegService = () => {
       body: JSON.stringify({ type, inputId, params }),
     });
     if (!res.ok) {
-      const error = new Error(`API error: ${res.status}`);
+      const error = new Error(statusMessage(res));
       error.status = res.status;
       throw error;
     }
@@ -151,7 +156,7 @@ const useFfmpegService = () => {
         },
       );
       if (!res.ok) {
-        const error = new Error(`API error: ${res.status}`);
+        const error = new Error(statusMessage(res));
         error.final = res.status >= 400 && res.status < 500;
         throw error;
       }
