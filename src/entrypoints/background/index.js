@@ -8,6 +8,7 @@ import {
 import { trackEvent } from "@Shared/GoogleAnalytics/MatomoAnalyticsCore";
 import { googleBackstoryRequestUrl } from "@Shared/ReverseSearch/engines/googleBackstory";
 import { metaDetectorRequestUrl } from "@Shared/ReverseSearch/engines/metaDetector";
+import { openaiDetectorRequestUrl } from "@Shared/ReverseSearch/engines/openai";
 import { synthIdRequestUrl } from "@Shared/ReverseSearch/engines/synthId";
 import {
   SEARCH_ENGINE_SETTINGS,
@@ -125,6 +126,19 @@ export default defineBackground(() => {
     }
   };
 
+  const openaiDetectorCheck = async (info) => {
+    let url = getImgUrl(info);
+    if (url !== "") {
+      try {
+        await openaiDetectorRequestUrl(url);
+      } catch (error) {
+        console.error(`${browserName}: Openai request failed:`, error);
+      }
+      // Analytics
+      trackEvent("contextMenu", "contextMenuClick", "Meta", url, "");
+    }
+  };
+
   const googleBackstoryCheck = async (info) => {
     let url = getImgUrl(info);
     if (url !== "") {
@@ -176,6 +190,9 @@ export default defineBackground(() => {
         break;
       case "metaDetector":
         metaDetectorCheck(info);
+        break;
+      case "openaiDetector":
+        openaiDetectorCheck(info);
         break;
       case "backstory":
         googleBackstoryCheck(info);
@@ -325,6 +342,13 @@ export default defineBackground(() => {
         });
 
         addMenu({
+          id: "openaiDetector",
+          title: "OpenAI Detector",
+          contexts: ["image", "link"],
+          parentId: "invid_parent",
+        });
+
+        addMenu({
           id: "backstory",
           title: "Google Backstory",
           contexts: ["image", "link"],
@@ -441,6 +465,12 @@ export default defineBackground(() => {
         addMenu({
           id: "metaDetector",
           title: "MetaAI Detector",
+          contexts: ["image"],
+        });
+
+        addMenu({
+          id: "openaiDetector",
+          title: "OpenAI Detector",
           contexts: ["image"],
         });
 
