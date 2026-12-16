@@ -85,6 +85,7 @@ const Keyframes = () => {
   const [searchParams] = useSearchParams();
   const dispatch = useDispatch();
   const keyword = i18nLoadNamespace("components/NavItems/tools/Keyframes");
+  const keywordWarning = i18nLoadNamespace("components/Shared/OnWarningInfo");
   const keywordAllTools = i18nLoadNamespace(
     "components/NavItems/tools/Alltools",
   );
@@ -368,7 +369,11 @@ const Keyframes = () => {
           )}
 
           {error && (
-            <Alert severity="error">{keyword(mapErrorToKey(error))}</Alert>
+            <Alert severity="error">
+              {error?.response?.status === 413
+                ? keywordWarning("warning_file_too_big")
+                : keyword(mapErrorToKey(error))}
+            </Alert>
           )}
 
           <KeyframesResults

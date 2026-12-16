@@ -120,7 +120,6 @@ export const useHiyaAudioAnalysis = () => {
    * @returns {boolean|Error} true if more than 50% of chunks have null scores, false otherwise, or Error if invalid input
    */
   const isResultInconclusive = (analysisResults) => {
-    console.log(analysisResults);
     if (!analysisResults || analysisResults.length === 0)
       return new Error(
         `[isResultInconclusive] Error: the analysis results are not defined.`,
