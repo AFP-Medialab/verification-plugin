@@ -94,5 +94,13 @@
   "snaTools_languageDetectionButton": "View",
   "snaTools_languageDetectionTotal": "{{total}} tweets analysed",
   "snaTools_languageDetectionBarLabel": "Tweets",
-  "snaTools_languageDetectionUnidentified": "Unidentified"
+  "snaTools_languageDetectionUnidentified": "Unidentified",
+  "snaTools_ngramDetection": "N-gram analysis",
+  "snaTools_ngramDetectionDescription": "Group texts sharing similar sequences of words (n-grams)",
+  "snaTools_ngramDetectionButton": "View",
+  "snaTools_ngramDetectionSizeLabel": "Words per n-gram (n)",
+  "snaTools_ngramDetectionClusterHeader": "Cluster",
+  "snaTools_ngramDetectionTopNgramHeader": "Most frequent n-gram",
+  "snaTools_ngramDetectionSizeHeader": "Number of texts",
+  "snaTools_ngramDetectionNoCluster": "No group of similar texts found for this n"
 }
