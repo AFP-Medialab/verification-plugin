@@ -48,6 +48,10 @@ import {
   mostMentionedDetailDisplayHandler,
 } from "./components/AnalysisTabs/AnalysisTools/MostMentioned/MostMentionedUtils";
 import {
+  NgramDetectionCluster,
+  generateNgramDetectionData,
+} from "./components/AnalysisTabs/AnalysisTools/NgramDetection/NgramDetectionUtils";
+import {
   TextClustersTable,
   generateTextClusterData,
 } from "./components/AnalysisTabs/AnalysisTools/TextClusters/TextClustersUtils";
@@ -371,6 +375,24 @@ const SNA = () => {
     );
   };
 
+  //N-Gram detection props
+  const [ngramDetectionLoading, setNgramDetectionLoading] = useState(false);
+  const [ngramDetectionResult, setNgramDetectionResult] = useState(null);
+  const [ngramDetectionErrorMessage, setNgramDetectionErrorMessage] =
+    useState("");
+
+  const ngramDetectionViz = ({ result }) => {
+    if (!result) return null;
+    return (
+      <NgramDetectionCluster
+        keyword={keyword}
+        result={result}
+        setDetailContent={setDetailContent}
+        setOpenDetailModal={setOpenDetailModal}
+      />
+    );
+  };
+
   const authenticatedRequest = useAuthenticatedRequest();
 
   const detailModalProps = useMemo(
@@ -637,6 +659,23 @@ const SNA = () => {
     },
   };
 
+  const nGramDetectionProps = {
+    toolDisplayProps: {
+      toolDescription: "snaTools_ngramDetectionDescription",
+      toolButtonText: "snaTools_ngramDetectionButton",
+      toolLoading: ngramDetectionLoading,
+      setToolLoading: setNgramDetectionLoading,
+      errorMessage: ngramDetectionErrorMessage,
+      setErrorMessage: setNgramDetectionErrorMessage,
+    },
+    toolAnalysisProps: {
+      analysisFunction: generateNgramDetectionData,
+      toolResult: ngramDetectionResult,
+      setToolResult: setNgramDetectionResult,
+      ToolVizResult: ngramDetectionViz,
+    },
+  };
+
   const analysisToolsProps = {
     essentialProps: {
       keyword,
@@ -648,6 +687,7 @@ const SNA = () => {
     coor: coorProps,
     mostMentioned: mostMentionedProps,
     hashtagAnalysis: hashtagAnalysisProps,
+    ngramDetection: nGramDetectionProps,
     wordCloud: wordCloudProps,
     textClusters: textClustersProps,
     languageDetection: languageDetectionProps,

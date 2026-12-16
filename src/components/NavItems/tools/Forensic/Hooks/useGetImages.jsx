@@ -9,7 +9,7 @@ import {
 import { setError } from "@/redux/reducers/errorReducer";
 import axios from "axios";
 
-const useGetImages = (url, type, keyword) => {
+const useGetImages = (url, type, keyword, submission) => {
   const forensic_base_url = import.meta.env.VITE_CAA_FORENSICS_URL;
 
   const link2dataURL = async (imgLink) => {
@@ -181,6 +181,6 @@ const useGetImages = (url, type, keyword) => {
           }
         });
     }
-  }, [url]);
+  }, [url, submission]);
 };
 export default useGetImages;

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useSelector } from "react-redux";
 
+import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
@@ -344,32 +345,47 @@ const KeyframesResults = ({
               {features && (
                 <>
                   <ResultsCard data-testid="keyframes-results-face">
-                    <Typography variant="h6">Text Detected</Typography>
-                    <ImageGrid
-                      images={features.texts}
-                      alt="extracted img with text"
-                      getImageUrl={(img) => {
-                        // Fallback to first item if representative image is missing
-                        return (
-                          img.representative?.imageUrl ||
-                          (img.items && img.items[0]?.imageUrl)
-                        );
-                      }}
-                    />
+                    <Typography variant="h6">
+                      {keyword("text_detected_title")}
+                    </Typography>
+                    {features.texts.length != 0 ? (
+                      <ImageGrid
+                        images={features.texts}
+                        alt="extracted img with text"
+                        getImageUrl={(img) => {
+                          // Fallback to first item if representative image is missing
+                          return (
+                            img.representative?.imageUrl ||
+                            (img.items && img.items[0]?.imageUrl)
+                          );
+                        }}
+                      />
+                    ) : (
+                      <Alert severity="warning">
+                        {keyword("keyframes_no_text_found")}
+                      </Alert>
+                    )}
                   </ResultsCard>
                   <ResultsCard data-testid="keyframes-results-text">
-                    <Typography variant="h6">Faces Detected</Typography>
-                    <ImageGrid
-                      images={features.faces}
-                      alt="extracted img with face"
-                      getImageUrl={(img) => {
-                        // Fallback to first item if representative image is missing
-                        return (
-                          img.representative?.imageUrl ||
-                          (img.items && img.items[0]?.imageUrl)
-                        );
-                      }}
-                    />
+                    <Typography variant="h6">
+                      {keyword("faces_detected_title")}
+                    </Typography>
+                    {features.faces.length != 0 ? (
+                      <ImageGrid
+                        images={features.faces}
+                        alt="extracted img with face"
+                        getImageUrl={(img) => {
+                          return (
+                            img.representative?.imageUrl ||
+                            (img.items && img.items[0]?.imageUrl)
+                          );
+                        }}
+                      />
+                    ) : (
+                      <Alert severity="warning">
+                        {keyword("keyframes_no_face_found")}
+                      </Alert>
+                    )}
                   </ResultsCard>
                 </>
               )}
