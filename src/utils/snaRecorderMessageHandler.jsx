@@ -418,6 +418,16 @@ const isQuoteOnlyAccount = (tweetContent) =>
   );
 
 /**
+ * Result of the tweet quoted by a tweet. X renamed quoted_status_result to
+ * quoted_tweet_results (and nested_quoted_tweet_results for nested quotes),
+ * the previous name is kept as a fallback.
+ */
+const getQuotedResult = (tweetContent) =>
+  tweetContent?.quoted_status_result?.result ??
+  tweetContent?.quoted_tweet_results?.result ??
+  tweetContent?.nested_quoted_tweet_results?.result;
+
+/**
  * Tweets quoted by a tweet, then the ones they quote themselves, and so on.
  * Tombstones and unavailable quoted tweets are left out.
  */
@@ -425,7 +435,7 @@ const getQuotedTweets = (tweetContent) => {
   const quotedTweets = [];
   let current = tweetContent;
   while (current) {
-    current = getTweetContent(current.quoted_status_result?.result);
+    current = getTweetContent(getQuotedResult(current));
     if (current) quotedTweets.push(current);
   }
   return quotedTweets;
@@ -454,7 +464,7 @@ const storeTweets = async (candidates, collectionID) => {
     if (!tweetContent) continue;
 
     if (!isQuoteOnlyAccount(tweetContent)) {
-      addOperation(tweetContent, entryId);
+      addOperation(tweetContent, entryId ?? `tweet-${tweetContent.rest_id}`);
     }
     getQuotedTweets(tweetContent).forEach((quotedTweet) =>
       addOperation(quotedTweet, `tweet-${quotedTweet.rest_id}`),
@@ -476,13 +486,16 @@ const findTimelineTweets = (node, found = []) => {
     node.forEach((child) => findTimelineTweets(child, found));
   } else if (node && typeof node === "object") {
     const itemContent = node.content?.itemContent ?? node.item?.itemContent;
-    if (typeof node.entryId === "string" && itemContent?.tweet_results) {
+    if (itemContent?.tweet_results) {
+      // entryId may be missing from the entries: storeTweets then falls back
+      // on "tweet-<rest_id>"
+      const entryId =
+        typeof node.entryId === "string" ? node.entryId : undefined;
       const isAd =
-        node.entryId.startsWith("promoted-tweet-") ||
-        itemContent.promotedMetadata;
+        entryId?.startsWith("promoted-tweet-") || itemContent.promotedMetadata;
       if (!isAd) {
         found.push({
-          entryId: node.entryId,
+          entryId,
           result: itemContent.tweet_results.result,
         });
       }
