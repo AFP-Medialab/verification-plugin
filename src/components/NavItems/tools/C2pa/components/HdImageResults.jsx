@@ -203,16 +203,18 @@ const HdImageResults = ({ downloadHdImage, hdImage, hdImageC2paData }) => {
               )}
 
             {processedC2paData && resizedHdImageUrl && currentImageId && (
-              <C2paCard
-                result={processedC2paData.result}
-                currentImageId={currentImageId}
-                mainImageId={processedC2paData.mainImageId}
-                onNavigate={(id) => {
-                  setCurrentImageId(id);
-                  setSelectedImage(processedC2paData.result[id].url);
-                }}
-                isImage={true}
-              />
+              <Grid sx={{ width: "100%" }}>
+                <C2paCard
+                  result={processedC2paData.result}
+                  currentImageId={currentImageId}
+                  mainImageId={processedC2paData.mainImageId}
+                  onNavigate={(id) => {
+                    setCurrentImageId(id);
+                    setSelectedImage(processedC2paData.result[id].url);
+                  }}
+                  isImage={true}
+                />
+              </Grid>
             )}
           </Grid>
         </Grid>

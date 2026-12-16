@@ -54,7 +54,10 @@ const Forensic = () => {
     return "";
   });
 
-  useGetImages(imageFile, type, keyword);
+  // The analysis only starts when a submission is made (button click or
+  // automatic redirection), not when a file/url is merely selected
+  const [submission, setSubmission] = useState();
+  useGetImages(submission?.source, submission?.type, keyword, submission);
 
   const dispatch = useDispatch();
 
@@ -68,15 +71,19 @@ const Forensic = () => {
     imageFile,
     uid,
   );
-  const submitUrl = () => {
+  const submit = (source, sourceType) => {
     dispatch(resetForensicState());
-
-    const fileUrl = imageFile ? URL.createObjectURL(imageFile) : input;
-
-    setType("url");
+    setType(sourceType);
     setLoaded(true);
+    setSubmission({ source, type: sourceType });
+  };
 
-    setImageFile(fileUrl);
+  const submitUrl = () => {
+    if (imageFile instanceof Blob) {
+      submit(imageFile, "local");
+    } else if (input) {
+      submit(input, "url");
+    }
   };
 
   useEffect(() => {
@@ -95,7 +102,10 @@ const Forensic = () => {
                 blob,
                 role,
                 undefined,
-                preprocessingSuccess,
+                (file) => {
+                  preprocessingSuccess(file);
+                  submit(file, "local");
+                },
                 preprocessingError,
               )
             : dispatch(setError(keywordWarning("error")));
@@ -113,14 +123,9 @@ const Forensic = () => {
   }, [urlDetected]);
 
   useEffect(() => {
-    setImageFile(undefined);
-  }, [imageFile]);
-
-  useEffect(() => {
     if (fromAssistant && (input || imageFile)) {
       if (imageFile) {
-        setType("local");
-        setImageFile(imageFile);
+        submit(imageFile, "local");
       } else if (input) {
         setType("url");
         setUrlDetected(true);
@@ -132,6 +137,7 @@ const Forensic = () => {
     dispatch(resetForensicState());
     setImageFile(file);
     setType("local");
+    return file;
   };
 
   const preprocessingError = () => {
@@ -142,6 +148,7 @@ const Forensic = () => {
 
   const resetImage = () => {
     setLoaded(false);
+    setSubmission(undefined);
     setInput("");
   };
 
@@ -156,6 +163,7 @@ const Forensic = () => {
   };
 
   const resetToolState = () => {
+    setSubmission(undefined);
     setImageFile(undefined);
     setInput("");
     dispatch(resetForensicState());
@@ -183,7 +191,7 @@ const Forensic = () => {
             <StringFileUploadField
               labelKeyword={keyword("forensic_input")}
               placeholderKeyword={keyword("forensic_input_placeholder")}
-              submitButtonKeyword={keyword("button_submit")}
+              submitButtonKeyword={keyword("submit_button")}
               localFileKeyword={keyword("button_localfile")}
               urlInput={input}
               setUrlInput={setInput}
