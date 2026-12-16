@@ -1,10 +1,7 @@
 import React, { useMemo } from "react";
 
 import IconButton from "@mui/material/IconButton";
-import MenuItem from "@mui/material/MenuItem";
 import Paper from "@mui/material/Paper";
-import Select from "@mui/material/Select";
-import Stack from "@mui/material/Stack";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
@@ -19,7 +16,6 @@ import { nGram } from "n-gram";
 
 export const NGRAM_MIN = 2;
 export const NGRAM_MAX = 6;
-export const NGRAM_DEFAULT = 2;
 // Two texts are put in the same cluster when the Jaccard similarity of their
 // sets of n-grams is greater than or equal to this threshold
 export const JACCARD_THRESHOLD = 0.5;
@@ -47,7 +43,7 @@ const jaccard = (a, b) => {
  * of n-grams, connected components above JACCARD_THRESHOLD).
  * Only clusters with at least 2 entries are returned, biggest first.
  */
-export const computeNgramClusters = (entries, n = NGRAM_DEFAULT) => {
+export const computeNgramClusters = (entries, n) => {
   const items = entries
     .map((entry) => ({ entry, grams: getNgramSet(entry.text ?? "", n) }))
     .filter(({ grams }) => grams.size > 0);
@@ -100,10 +96,19 @@ export const computeNgramClusters = (entries, n = NGRAM_DEFAULT) => {
         grams.forEach((gram) => counts.set(gram, (counts.get(gram) ?? 0) + 1)),
       );
       const [topNgram] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
-      return { topNgram, entries: group.map(({ entry }) => entry) };
+      return { n, topNgram, entries: group.map(({ entry }) => entry) };
     })
     .sort((a, b) => b.entries.length - a.entries.length);
 };
+
+/**
+ * Clusters for every n from NGRAM_MIN to NGRAM_MAX, biggest clusters first
+ * (clusters of equal size keep the order of n, ascending).
+ */
+export const computeAllNgramClusters = (entries) =>
+  Array.from({ length: NGRAM_MAX - NGRAM_MIN + 1 }, (_, i) => NGRAM_MIN + i)
+    .flatMap((n) => computeNgramClusters(entries, n))
+    .sort((a, b) => b.entries.length - a.entries.length);
 
 export const generateNgramDetectionData = (selectedContent) =>
   selectedContent.filter((entry) => entry.text);
@@ -111,80 +116,66 @@ export const generateNgramDetectionData = (selectedContent) =>
 export const NgramDetectionCluster = ({
   keyword,
   result,
-  n,
-  setN,
   setDetailContent,
   setOpenDetailModal,
 }) => {
-  const clusters = useMemo(() => computeNgramClusters(result, n), [result, n]);
+  const clusters = useMemo(() => computeAllNgramClusters(result), [result]);
+
+  if (clusters.length === 0) {
+    return (
+      <Typography>{keyword("snaTools_ngramDetectionNoCluster")}</Typography>
+    );
+  }
 
   return (
-    <Stack direction="column" spacing={2}>
-      <Stack direction="row" spacing={2} alignItems="center">
-        <Typography>{keyword("snaTools_ngramDetectionSizeLabel")}</Typography>
-        <Select
-          size="small"
-          value={n}
-          onChange={(e) => setN(e.target.value)}
-          data-testid="sna-ngram-size-select"
-        >
-          {Array.from(
-            { length: NGRAM_MAX - NGRAM_MIN + 1 },
-            (_, i) => NGRAM_MIN + i,
-          ).map((value) => (
-            <MenuItem key={value} value={value}>
-              {value}
-            </MenuItem>
+    <TableContainer
+      component={Paper}
+      sx={{
+        maxHeight: "600px",
+        overflow: "auto",
+      }}
+    >
+      <Table>
+        <TableHead>
+          <TableRow>
+            <TableCell />
+            <TableCell>
+              {keyword("snaTools_ngramDetectionClusterHeader")}
+            </TableCell>
+            <TableCell>
+              {keyword("snaTools_ngramDetectionNgramSizeHeader")}
+            </TableCell>
+            <TableCell>
+              {keyword("snaTools_ngramDetectionTopNgramHeader")}
+            </TableCell>
+            <TableCell>
+              {keyword("snaTools_ngramDetectionSizeHeader")}
+            </TableCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {clusters.map((cluster, i) => (
+            <TableRow key={"ngramClusterRow" + i}>
+              <TableCell>
+                <IconButton
+                  onClick={() => {
+                    setDetailContent(cluster.entries);
+                    setOpenDetailModal(true);
+                  }}
+                >
+                  <VisibilityIcon />
+                </IconButton>
+              </TableCell>
+              <TableCell>{"Cluster #" + (i + 1)}</TableCell>
+              <TableCell>{cluster.n}</TableCell>
+              <TableCell>
+                <b>{cluster.topNgram}</b>
+              </TableCell>
+              <TableCell>{cluster.entries.length}</TableCell>
+            </TableRow>
           ))}
-        </Select>
-      </Stack>
-      {clusters.length === 0 ? (
-        <Typography>{keyword("snaTools_ngramDetectionNoCluster")}</Typography>
-      ) : (
-        <TableContainer
-          component={Paper}
-          sx={{
-            maxHeight: "600px",
-            overflow: "auto",
-          }}
-        >
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableCell />
-                <TableCell>
-                  {keyword("snaTools_ngramDetectionClusterHeader")}
-                </TableCell>
-                <TableCell>
-                  {keyword("snaTools_ngramDetectionTopNgramHeader")}
-                </TableCell>
-                <TableCell>
-                  {keyword("snaTools_ngramDetectionSizeHeader")}
-                </TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {clusters.map((cluster, i) => (
-                <TableRow key={"ngramClusterRow" + i}>
-                  <TableCell>
-                    <IconButton
-                      onClick={() => {
-                        setDetailContent(cluster.entries);
-                        setOpenDetailModal(true);
-                      }}
-                    >
-                      <VisibilityIcon />
-                    </IconButton>
-                  </TableCell>
-                  <TableCell>{"Cluster #" + (i + 1)}</TableCell>
-                  <TableCell>{cluster.topNgram}</TableCell>
-                  <TableCell>{cluster.entries.length}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      )}
-    </Stack>
+        </TableBody>
+      </Table>
+    </TableContainer>
   );
 };

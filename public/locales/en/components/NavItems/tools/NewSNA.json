@@ -96,10 +96,10 @@
   "snaTools_languageDetectionBarLabel": "Tweets",
   "snaTools_languageDetectionUnidentified": "Unidentified",
   "snaTools_ngramDetection": "N-gram analysis",
-  "snaTools_ngramDetectionDescription": "Group texts sharing similar sequences of words (n-grams)",
+  "snaTools_ngramDetectionDescription": "Group texts sharing similar sequences of 2 to 6 words (n-grams), biggest groups first",
   "snaTools_ngramDetectionButton": "View",
-  "snaTools_ngramDetectionSizeLabel": "Words per n-gram (n)",
   "snaTools_ngramDetectionClusterHeader": "Cluster",
+  "snaTools_ngramDetectionNgramSizeHeader": "n-gram size (words)",
   "snaTools_ngramDetectionTopNgramHeader": "Most frequent n-gram",
   "snaTools_ngramDetectionSizeHeader": "Number of texts",
   "snaTools_ngramDetectionNoCluster": "No group of similar texts found for this n"
