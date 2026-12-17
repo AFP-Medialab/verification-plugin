@@ -35,6 +35,10 @@ import {
   runCoorAnalysis,
 } from "./components/AnalysisTabs/AnalysisTools/COOR/CoorUtils";
 import {
+  CommunityNotesPieChart,
+  generateCommunityNotesAnalysisData,
+} from "./components/AnalysisTabs/AnalysisTools/CommunityNotesAnalysis/CommunityNotesAnalysisUtils";
+import {
   HashtagAnalysisViz,
   generateHashtagAnalysisData,
   hashtagAnalysisDetailModalContent,
@@ -397,6 +401,28 @@ const SNA = () => {
     );
   };
 
+  //Community Notes analysis props
+  const [communityNotesAnalysisLoading, setCommunityNotesAnalysisLoading] =
+    useState(false);
+  const [communityNotesAnalysisResult, setCommunityNotesAnalysisResult] =
+    useState(null);
+  const [
+    communityNotesAnalysisErrorMessage,
+    setCommunityNotesAnalysisErrorMessage,
+  ] = useState("");
+
+  const communityNotesAnalysisViz = ({ result }) => {
+    if (!result) return null;
+    return (
+      <CommunityNotesPieChart
+        result={result}
+        keyword={keyword}
+        setDetailContent={setDetailContent}
+        setOpenDetailModal={setOpenDetailModal}
+      />
+    );
+  };
+
   const authenticatedRequest = useAuthenticatedRequest();
 
   const detailModalProps = useMemo(
@@ -680,6 +706,23 @@ const SNA = () => {
     },
   };
 
+  const communityNotesAnalysisProps = {
+    toolDisplayProps: {
+      toolDescription: "snaTools_communityNotesAnalysisDescription",
+      toolButtonText: "snaTools_communityNotesAnalysisButton",
+      toolLoading: communityNotesAnalysisLoading,
+      setToolLoading: setCommunityNotesAnalysisLoading,
+      errorMessage: communityNotesAnalysisErrorMessage,
+      setErrorMessage: setCommunityNotesAnalysisErrorMessage,
+    },
+    toolAnalysisProps: {
+      analysisFunction: generateCommunityNotesAnalysisData,
+      toolResult: communityNotesAnalysisResult,
+      setToolResult: setCommunityNotesAnalysisResult,
+      ToolVizResult: communityNotesAnalysisViz,
+    },
+  };
+
   const analysisToolsProps = {
     essentialProps: {
       keyword,
@@ -691,6 +734,7 @@ const SNA = () => {
     coor: coorProps,
     mostMentioned: mostMentionedProps,
     hashtagAnalysis: hashtagAnalysisProps,
+    communityNotesAnalysis: communityNotesAnalysisProps,
     ngramDetection: nGramDetectionProps,
     wordCloud: wordCloudProps,
     textClusters: textClustersProps,

@@ -57,6 +57,11 @@ export const analysisTools = {
     propKey: "hashtagAnalysis",
     component: (props) => <AnalysisDisplayTemplate {...props} />,
   },
+  communityNotesAnalysis: {
+    keywordLabel: "snaTools_communityNotesAnalysis",
+    propKey: "communityNotesAnalysis",
+    component: (props) => <AnalysisDisplayTemplate {...props} />,
+  },
   ngramDetection: {
     keywordLabel: "snaTools_ngramDetection",
     propKey: "ngramDetection",
