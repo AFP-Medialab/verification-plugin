@@ -234,6 +234,12 @@ const DetailModal = ({
                   maxWidth: "none",
                   // hide the horizontal scrollbar
                   "& .MuiDataGrid-scrollbar--horizontal": { display: "none" },
+                  // The grid is as tall as its rows (autoHeight) and the Box around it scrolls.
+                  // The header is sticky but sticks to its closest scrolling ancestor: the grid
+                  // containers must not clip (overflow) for it to follow the Box scroll.
+                  // !important: the DataGrid sets overflow-x/y: hidden inline on its virtualScroller
+                  "&.MuiDataGrid-root, & .MuiDataGrid-main, & .MuiDataGrid-virtualScroller":
+                    { overflow: "visible !important" },
                 }}
               />
             </Box>
