@@ -48,6 +48,7 @@ import {
   mostMentionedDetailDisplayHandler,
 } from "./components/AnalysisTabs/AnalysisTools/MostMentioned/MostMentionedUtils";
 import {
+  NGRAM_DEFAULT_FIELDS,
   NgramDetectionCluster,
   generateNgramDetectionData,
 } from "./components/AnalysisTabs/AnalysisTools/NgramDetection/NgramDetectionUtils";
@@ -378,6 +379,7 @@ const SNA = () => {
   //N-Gram detection props
   const [ngramDetectionLoading, setNgramDetectionLoading] = useState(false);
   const [ngramDetectionResult, setNgramDetectionResult] = useState(null);
+  const [ngramFields, setNgramFields] = useState(NGRAM_DEFAULT_FIELDS);
   const [ngramDetectionErrorMessage, setNgramDetectionErrorMessage] =
     useState("");
 
@@ -387,6 +389,8 @@ const SNA = () => {
       <NgramDetectionCluster
         keyword={keyword}
         result={result}
+        fields={ngramFields}
+        setFields={setNgramFields}
         setDetailContent={setDetailContent}
         setOpenDetailModal={setOpenDetailModal}
       />
