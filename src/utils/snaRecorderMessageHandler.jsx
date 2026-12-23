@@ -1,8 +1,12 @@
 import { QUOTE_ONLY_ACCOUNTS } from "@/components/NavItems/tools/SNA/utils/snaConstants";
 import {
+  findUnavailableQuotes,
+  getQuotedResult,
+  getTweetContent,
   transformCommunityNote,
   transformTiktok,
   transformTweet,
+  transformUnavailableTweet,
 } from "@/components/NavItems/tools/SNA/utils/snaDataTransformers";
 import DBStorage from "@/utils/dbstorage";
 import { JSONPath as jp } from "jsonpath-plus";
@@ -389,15 +393,6 @@ const storeCommunityNotes = async (request, collectionID) => {
   }
 };
 
-/**
- * Tweet object of a tweet_results.result, or null when there is nothing to record
- * (tombstone, unavailable or truncated tweet).
- */
-const getTweetContent = (result) => {
-  const tweet = result?.tweet ?? result; // TweetWithVisibilityResults wraps the tweet
-  return tweet?.rest_id && tweet.legacy && tweet.core ? tweet : null;
-};
-
 const tweetPutOperation = (tweetContent, entryId, collectionID) => ({
   type: "put",
   storeName: TWITTERCOLLECTION,
@@ -416,16 +411,6 @@ const isQuoteOnlyAccount = (tweetContent) =>
   quoteOnlyAccounts.has(
     tweetContent.core?.user_results?.result?.core?.screen_name?.toLowerCase(),
   );
-
-/**
- * Result of the tweet quoted by a tweet. X renamed quoted_status_result to
- * quoted_tweet_results (and nested_quoted_tweet_results for nested quotes),
- * the previous name is kept as a fallback.
- */
-const getQuotedResult = (tweetContent) =>
-  tweetContent?.quoted_status_result?.result ??
-  tweetContent?.quoted_tweet_results?.result ??
-  tweetContent?.nested_quoted_tweet_results?.result;
 
 /**
  * Tweets quoted by a tweet, then the ones they quote themselves, and so on.
@@ -459,9 +444,15 @@ const storeTweets = async (candidates, collectionID) => {
     }
   };
 
+  const unavailable = new Map();
   for (const { entryId, result } of candidates) {
     const tweetContent = getTweetContent(result);
     if (!tweetContent) continue;
+
+    // Same unavailable tweet quoted several times: the last one met is kept
+    findUnavailableQuotes(tweetContent).forEach((quote) =>
+      unavailable.set(quote.quotedId, quote),
+    );
 
     if (!isQuoteOnlyAccount(tweetContent)) {
       addOperation(tweetContent, entryId ?? `tweet-${tweetContent.rest_id}`);
@@ -472,6 +463,44 @@ const storeTweets = async (candidates, collectionID) => {
   }
   if (operations.length > 0) {
     await snaDB.batch(operations, "readwrite");
+  }
+  await storeUnavailableTweets([...unavailable.values()], collectionID);
+};
+
+/**
+ * Keep a trace of the quoted tweets that are no longer available (the Community Note
+ * of a deleted post, for instance). A tweet already recorded keeps its content
+ * and only gets the unavailable* fields: the full version is never overwritten.
+ * @param {Array<{quotedId: string, result: Object, quotingTweet: Object}>} quotes
+ */
+const storeUnavailableTweets = async (quotes, collectionID) => {
+  for (const { quotedId, result, quotingTweet } of quotes) {
+    try {
+      const placeholder = transformUnavailableTweet(
+        quotedId,
+        result,
+        quotingTweet,
+      );
+      const key = [collectionID, `tweet-${quotedId}`];
+      const existing = await snaDB.get(TWITTERCOLLECTION, key);
+      const tweet = existing
+        ? {
+            ...existing.tweet,
+            unavailableType: placeholder.unavailableType,
+            unavailableReason: placeholder.unavailableReason,
+          }
+        : { ...placeholder, collectionID };
+      await snaDB.put(TWITTERCOLLECTION, {
+        id: `tweet-${quotedId}`,
+        collectionID,
+        tweet,
+      });
+    } catch (error) {
+      console.error(
+        `[SNA Recorder] Error recording unavailable tweet ${quotedId}:`,
+        error,
+      );
+    }
   }
 };
 

@@ -459,3 +459,84 @@ export const transformCommunityNote = (noteInfo) => {
 
   return note;
 };
+
+/**
+ * Tweet object of a tweet_results.result, or null when there is nothing to record
+ * (tombstone, unavailable or truncated tweet).
+ */
+export const getTweetContent = (result) => {
+  const tweet = result?.tweet ?? result; // TweetWithVisibilityResults wraps the tweet
+  return tweet?.rest_id && tweet.legacy && tweet.core ? tweet : null;
+};
+
+/**
+ * Result of the tweet quoted by a tweet. X renamed quoted_status_result to
+ * quoted_tweet_results (and nested_quoted_tweet_results for nested quotes),
+ * the previous name is kept as a fallback.
+ */
+export const getQuotedResult = (tweetContent) =>
+  tweetContent?.quoted_status_result?.result ??
+  tweetContent?.quoted_tweet_results?.result ??
+  tweetContent?.nested_quoted_tweet_results?.result;
+
+const UNAVAILABLE_TYPENAMES = ["TweetUnavailable", "TweetTombstone"];
+
+/**
+ * A quoted tweet X no longer serves: explicit TweetUnavailable / TweetTombstone,
+ * or an empty quoted_status_result (the tweet id is still in legacy.quoted_status_id_str).
+ * Anything else without content (e.g. a bare reference) is not reported as unavailable.
+ */
+const isUnavailableResult = (result) =>
+  !result ||
+  Object.keys(result).length === 0 ||
+  UNAVAILABLE_TYPENAMES.includes(result.__typename);
+
+/**
+ * Quoted tweets that cannot be read, along the chain of quotes of a tweet
+ * (the tweet, the tweet it quotes, the one that one quotes...).
+ * @param {Object} tweetContent - Tweet object (result of tweet_results)
+ * @returns {Array<{quotedId: string, result: (Object|undefined), quotingTweet: Object}>}
+ */
+export const findUnavailableQuotes = (tweetContent) => {
+  const found = [];
+  let current = tweetContent;
+  while (current) {
+    const result = getQuotedResult(current);
+    const next = getTweetContent(result);
+    if (next) {
+      current = next;
+      continue;
+    }
+    const quotedId = current.legacy?.quoted_status_id_str;
+    if (quotedId && isUnavailableResult(result)) {
+      found.push({ quotedId, result, quotingTweet: current });
+    }
+    break;
+  }
+  return found;
+};
+
+/**
+ * Trace of a quoted tweet that is no longer available (deleted, suspended, protected...).
+ * X only gives its id, the id of its author (in the permalink) and, when present,
+ * a type and a reason. Nothing else is known about it.
+ * @param {string} quotedId - Id of the unavailable tweet
+ * @param {Object} [result] - quoted_status_result.result, if any
+ * @param {Object} quotingTweet - Tweet that quotes it
+ * @returns {Object} Row shaped like a tweet, entryType "unavailableTweet"
+ */
+export const transformUnavailableTweet = (quotedId, result, quotingTweet) => {
+  const permalink =
+    quotingTweet?.legacy?.quoted_status_permalink?.expanded ?? "";
+  const author = permalink.match(/\/\/[^/]+\/([^/]+)\/status\//)?.[1] ?? "";
+
+  return {
+    id: quotedId,
+    entryType: "unavailableTweet",
+    tweetLink: `https://x.com/i/status/${quotedId}`,
+    userId: /^\d+$/.test(author) ? author : "",
+    username: /^\d+$/.test(author) ? "" : author,
+    unavailableType: result?.__typename ?? "NoResult",
+    unavailableReason: result?.reason ?? result?.tombstone?.text?.text ?? "",
+  };
+};

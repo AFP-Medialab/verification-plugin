@@ -89,7 +89,7 @@ const collectionAccessors = {
 /**
  * @param {Array} collectionEntries - Tweets/posts of the collection
  * @param {number} notesCount - Community Notes of the collection: they only count as publications,
- * every other metric is computed on the tweets/posts
+ * every other metric is computed on the tweets/posts (unavailable tweets are counted like the notes)
  */
 export const getCollectionMetrics = (collectionEntries, notesCount = 0) => {
   let uniqueUsers = collectionEntries.map((e) => e.username).filter(onlyUnique);
@@ -121,6 +121,18 @@ export const getCollectionMetrics = (collectionEntries, notesCount = 0) => {
 };
 
 export const isCommunityNote = (entry) => entry?.entryType === "communityNote";
+
+/**
+ * Trace of a quoted post that is no longer available (deleted, suspended...): only its id,
+ * its link and the reason given by X are known. It counts as a publication, nothing else.
+ */
+export const isUnavailableTweet = (entry) =>
+  entry?.entryType === "unavailableTweet";
+
+const splitUnavailableTweets = (entries) => ({
+  posts: entries.filter((entry) => !isUnavailableTweet(entry)),
+  unavailable: entries.filter(isUnavailableTweet),
+});
 
 const dedupeById = (entries) =>
   Array.from(
@@ -187,22 +199,26 @@ export const getSavedCollections = async (collectionSource) => {
   const collections = await getEntriesByCollection(collectionSource);
 
   return collections.map(({ collectionID, entries, notes }, idx) => {
-    let cleanedEntries = entries;
+    const { posts, unavailable } = splitUnavailableTweets(entries);
+    let cleanedEntries = posts;
 
     // Apply platform-specific cleaning
     if (collectionSource === "fb") {
-      cleanedEntries = cleanFacebookData(entries);
+      cleanedEntries = cleanFacebookData(posts);
     } else if (collectionSource === "tiktok") {
-      cleanedEntries = cleanTiktokData(entries);
+      cleanedEntries = cleanTiktokData(posts);
     }
 
-    const content = [...cleanedEntries, ...notes];
+    const content = [...cleanedEntries, ...notes, ...unavailable];
 
     return {
       id: collectionAccessors[collectionSource].idTag + idx,
       name: collectionID + collectionAccessors[collectionSource].nameTag,
       length: content.length,
-      metrics: getCollectionMetrics(cleanedEntries, notes.length),
+      metrics: getCollectionMetrics(
+        cleanedEntries,
+        notes.length + unavailable.length,
+      ),
       content,
       headers: getContentHeaders(content),
       analysisHeaders: getContentHeaders(cleanedEntries),
@@ -227,11 +243,14 @@ export const initializePage = async () => {
 const getCollectionCounts = async (source) => {
   const collections = await getEntriesByCollection(source);
 
-  return collections.map(({ entries, notes }, idx) => ({
-    id: collectionAccessors[source].idTag + idx,
-    length: entries.length + notes.length,
-    metrics: getCollectionMetrics(entries, notes.length),
-  }));
+  return collections.map(({ entries, notes }, idx) => {
+    const { posts, unavailable } = splitUnavailableTweets(entries);
+    return {
+      id: collectionAccessors[source].idTag + idx,
+      length: entries.length + notes.length,
+      metrics: getCollectionMetrics(posts, notes.length + unavailable.length),
+    };
+  });
 };
 
 /**
@@ -580,7 +599,7 @@ export const getSelectedSourcesContent = (dataSources, selected) => {
   return selectedSources
     .map((source) => source.content)
     .flat()
-    .filter((entry) => !isCommunityNote(entry));
+    .filter((entry) => !isCommunityNote(entry) && !isUnavailableTweet(entry));
 };
 
 export const keepOnlyNumberFields = (obj) => {
